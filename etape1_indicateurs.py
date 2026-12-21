@@ -57,3 +57,88 @@ nb_id_distincts = compter_identifiantD(lignes_abonnes)
 taux = taux_resilies(nb_resilies, nb_id_distincts)
 # Résultat
 print(f"Résiliés distincts : {nb_resilies:5} / {nb_id_distincts:5} | Taux : {taux:.2f}%")
+
+# 3) Offres: 
+CHEMIN_OFFRES = "donnees/offres.csv"
+
+try:
+    with open(CHEMIN_OFFRES, "r", encoding="utf-8", newline="") as f:
+        lignes_offres = list(csv.DictReader(f))
+except FileNotFoundError:
+    print(f"Erreur : fichier introuvable ({CHEMIN_OFFRES}). Vérifiez le chemin.")
+    lignes_offres = []
+
+def indexer_offres(lignes, colonne_id="id_offre"):
+    catalogue = {}
+    for ligne in lignes:
+        offre_id = (ligne.get(colonne_id) or "").strip()
+        if offre_id:
+            catalogue[offre_id] = ligne
+    return catalogue
+
+# 3) Offres:
+def extraire_abonnes_distincts(liste, colonne_id="id_abonne", colonne_offre="id_offre", colonne_statut="statut"):
+    abonnes = {}
+    for ligne in liste:
+        abonne_id = (ligne.get(colonne_id) or "").strip()
+        if not abonne_id:
+            continue
+        offre_id = (ligne.get(colonne_offre) or "").strip()
+        statut = (ligne.get(colonne_statut) or "").strip().lower()
+        est_resilie = statut == "résilié"
+
+        if abonne_id not in abonnes:
+            abonnes[abonne_id] = {"id_offre": offre_id, "resilie": est_resilie}
+        elif est_resilie:
+            abonnes[abonne_id]["resilie"] = True
+    return abonnes
+
+# 3) Offres:
+def stats_par_offre(abonnes_distincts, catalogue_offres, colonne_nom="nom_offre"):
+    compteurs = {}
+    for infos in abonnes_distincts.values():
+        offre_id = infos["id_offre"] or "INCONNU"
+        if offre_id not in compteurs:
+            compteurs[offre_id] = {"total": 0, "resilies": 0}
+        compteurs[offre_id]["total"] += 1
+        if infos["resilie"]:
+            compteurs[offre_id]["resilies"] += 1
+
+    resultats = []
+    for offre_id, compte in compteurs.items():
+        ligne_offre = catalogue_offres.get(offre_id, {})
+        nom = (ligne_offre.get(colonne_nom) or ligne_offre.get("nom") or offre_id).strip()
+        taux = taux_resilies(compte["resilies"], compte["total"])
+        resultats.append((offre_id, nom, compte["total"], compte["resilies"], taux))
+
+    return sorted(resultats, key=lambda x: x[2], reverse=True)
+
+# 3) Offres:
+def taux_par_type_offre(abonnes_distincts, catalogue_offres, colonne_type="type_offre"):
+    totaux = {"prépayé": 0, "forfait": 0}
+    resilies = {"prépayé": 0, "forfait": 0}
+
+    for infos in abonnes_distincts.values():
+        ligne_offre = catalogue_offres.get(infos["id_offre"], {})
+        type_offre = (ligne_offre.get(colonne_type) or ligne_offre.get("categorie") or "").strip().lower()
+        if type_offre in totaux:
+            totaux[type_offre] += 1
+            if infos["resilie"]:
+                resilies[type_offre] += 1
+
+    return {
+        categorie: taux_resilies(resilies[categorie], totaux[categorie])
+        for categorie in totaux
+    }
+
+# test final:
+catalogue_offres = indexer_offres(lignes_offres)
+abonnes_distincts = extraire_abonnes_distincts(lignes_abonnes)
+
+print("\n--- Répartition par offre ---")
+for offre_id, nom, total, nb_res, taux_offre in stats_par_offre(abonnes_distincts, catalogue_offres):
+    print(f"{offre_id} | {nom:25} | Abonnés: {total:4} | Résiliés: {nb_res:4} | Taux: {taux_offre:.2f}%")
+
+taux_types = taux_par_type_offre(abonnes_distincts, catalogue_offres)
+print(f"\nTaux résiliation prépayés : {taux_types['prépayé']:.2f}%")
+print(f"Taux résiliation forfait  : {taux_types['forfait']:.2f}%")
