@@ -142,3 +142,20 @@ for offre_id, nom, total, nb_res, taux_offre in stats_par_offre(abonnes_distinct
 taux_types = taux_par_type_offre(abonnes_distincts, catalogue_offres)
 print(f"\nTaux résiliation prépayés : {taux_types['prépayé']:.2f}%")
 print(f"Taux résiliation forfait  : {taux_types['forfait']:.2f}%")
+
+# 4) Régions : 
+def compter_regions_brutes(liste, colonne_region="region"):
+    compteur = {}
+    for ligne in liste:
+        region = ligne.get(colonne_region)
+        if region is None:
+            region = ""
+        compteur[region] = compteur.get(region, 0) + 1
+    return compteur
+
+# 4) Régions :
+regions_brutes = compter_regions_brutes(lignes_abonnes)
+
+print("\n--- Régions (libellés bruts) ---")
+for libelle, nb in sorted(regions_brutes.items(), key=lambda x: x[1], reverse=True):
+    print(f"{repr(libelle):25} : {nb:5}")
