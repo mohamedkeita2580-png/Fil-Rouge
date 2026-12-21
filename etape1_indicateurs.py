@@ -159,3 +159,45 @@ regions_brutes = compter_regions_brutes(lignes_abonnes)
 print("\n--- Régions (libellés bruts) ---")
 for libelle, nb in sorted(regions_brutes.items(), key=lambda x: x[1], reverse=True):
     print(f"{repr(libelle):25} : {nb:5}")
+
+# 5) 
+def analyser_ages(liste, colonne_age="age", age_min=10, age_max=100):
+    manquants = 0
+    aberrants = 0
+    valides = []
+
+    for ligne in liste:
+        raw = (ligne.get(colonne_age) or "").strip()
+        if not raw:
+            manquants += 1
+            continue
+
+        try:
+            age = int(float(raw))
+        except ValueError:
+            manquants += 1
+            continue
+
+        if age < age_min or age > age_max:
+            aberrants += 1
+        else:
+            valides.append(age)
+
+    moyenne = (sum(valides) / len(valides)) if valides else 0.0
+    return {
+        "manquants": manquants,
+        "aberrants": aberrants,
+        "nb_valides": len(valides),
+        "moyenne": moyenne,
+    }
+
+# test final:
+stats_age = analyser_ages(lignes_abonnes)
+
+print("\n--- Âge ---")
+print(
+    f"Manquants : {stats_age['manquants']} | "
+    f"Aberrants (<10 ou >100) : {stats_age['aberrants']} | "
+    f"Valides : {stats_age['nb_valides']} | "
+    f"Âge moyen : {stats_age['moyenne']:.2f} ans"
+)
