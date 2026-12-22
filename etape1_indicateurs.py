@@ -201,3 +201,74 @@ print(
     f"Valides : {stats_age['nb_valides']} | "
     f"Âge moyen : {stats_age['moyenne']:.2f} ans"
 )
+
+# 6) Revenu d'abonnement:
+def extraire_prix_offres(lignes_offres, colonne_id="id_offre", colonne_nom="nom_offre", colonne_prix="prix_mensuel_gnf"):
+    prix_par_offre = {}
+    for ligne in lignes_offres:
+        offre_id = (ligne.get(colonne_id) or "").strip()
+        if not offre_id:
+            continue
+
+        nom = (ligne.get(colonne_nom) or "").strip().lower()
+        if "pass" in nom:
+            prix_par_offre[offre_id] = 0.0
+            continue
+
+        raw_prix = (ligne.get(colonne_prix) or "").strip().replace(" ", "").replace(",", ".")
+        try:
+            prix_par_offre[offre_id] = float(raw_prix)
+        except ValueError:
+            prix_par_offre[offre_id] = 0.0
+    return prix_par_offre
+
+#  6) Revenu d'abonnement:
+def revenu_mensuel_moyen_actifs(lignes_abonnes, prix_par_offre, colonne_id="id_abonne", colonne_offre="id_offre", colonne_statut="statut"):
+    # Déduplication : un abonné est considéré actif s'il n'est pas marqué "résilié" sur ses lignes
+    statuts_abonnes = {}
+    offres_abonnes = {}
+
+    for ligne in lignes_abonnes:
+        abonne_id = (ligne.get(colonne_id) or "").strip()
+        if not abonne_id:
+            continue
+        offre_id = (ligne.get(colonne_offre) or "").strip()
+        statut = (ligne.get(colonne_statut) or "").strip().lower()
+
+        offres_abonnes[abonne_id] = offre_id
+        if statut == "résilié":
+            statuts_abonnes[abonne_id] = "résilié"
+        elif abonne_id not in statuts_abonnes:
+            statuts_abonnes[abonne_id] = statut
+
+    prix_actifs = []
+    offres_non_trouvees = set()
+
+    for abonne_id, statut in statuts_abonnes.items():
+        if statut == "actif":
+            offre_id = offres_abonnes.get(abonne_id, "")
+            if offre_id in prix_par_offre:
+                prix_actifs.append(prix_par_offre[offre_id])
+            else:
+                offres_non_trouvees.add(offre_id)
+
+    moyenne = (sum(prix_actifs) / len(prix_actifs)) if prix_actifs else 0.0
+    return {
+        "nb_actifs": len(prix_actifs),
+        "revenu_total": sum(prix_actifs),
+        "prix_moyen": moyenne,
+        "offres_non_trouvees": sorted(offres_non_trouvees),
+    }
+
+# test final:
+prix_par_offre = extraire_prix_offres(lignes_offres)
+stats_revenu = revenu_mensuel_moyen_actifs(lignes_abonnes, prix_par_offre)
+
+print("\n--- Revenu d'abonnement (actifs) ---")
+print(
+    f"Actifs : {stats_revenu['nb_actifs']} | "
+    f"Revenu mensuel cumulé : {stats_revenu['revenu_total']:.2f} | "
+    f"Prix mensuel moyen : {stats_revenu['prix_moyen']:.2f}"
+)
+if stats_revenu["offres_non_trouvees"]:
+    print("Offres absentes du catalogue :", stats_revenu["offres_non_trouvees"])
